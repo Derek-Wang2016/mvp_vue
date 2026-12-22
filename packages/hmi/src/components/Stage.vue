@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { currentPage, LIMITS, type HmiButton, type HmiDocument, type HmiIconShape, type HmiImage, type HmiItem, type HmiShape, type Selection } from '../types'
+import { currentPage, LIMITS, type HmiBlock, type HmiButton, type HmiDocument, type HmiIconShape, type HmiImage, type HmiItem, type HmiShape, type Selection } from '../types'
 import { cardKey, shapeKey } from '../geometry'
 import { paintSvg, resolveIcon } from '../icons/lvglSvg'
 import { lvglSymbolName } from '../icons/lvglSymbols'
@@ -208,6 +208,44 @@ function linkShowsLast(text: string | undefined): boolean {
   }
 }
 
+/** 估算文本的等宽字符数（宽字符按 1，ASCII 按 0.62），用于功能块预览自适应字号。 */
+function textUnits(text: string): number {
+  let units = 0
+  for (const ch of text) units += ch.charCodeAt(0) > 0x7f ? 1 : 0.62
+  return Math.max(1, units)
+}
+
+/**
+ * 功能块预览占位标签字号：不跟随设备端配置字号 shape.font，
+ * 仅按当前矩形尺寸与文本长度自适应缩放，确保在允许自动换行时也不超出矩形范围。
+ */
+function blockPreviewFontPx(shape: HmiBlock): number {
+  const padX = shape.w < 24 ? 1 : 4
+  const padY = shape.h < 20 ? 1 : 2
+  const innerW = Math.max(4, shape.w - padX * 2)
+  const innerH = Math.max(4, shape.h - padY * 2)
+  const title = (shape.key ?? '').trim() || '功能块'
+  const hasSub = title.toUpperCase() === 'LINK' && linkShowsLast(shape.params)
+  const titleUnits = textUnits(title)
+  const subUnits = hasSub ? textUnits('上次通信 14:32') : 0
+  const maxFs = Math.min(20, Math.max(6, Math.floor(innerH * 0.65)))
+  const minFs = Math.min(8, Math.max(6, Math.floor(innerH * 0.65)))
+
+  for (let fs = maxFs; fs >= minFs; fs -= 1) {
+    const charsPerLine = Math.max(1, Math.floor(innerW / fs))
+    const titleLines = Math.max(1, Math.ceil(titleUnits / charsPerLine))
+    let totalH = titleLines * fs * 1.2
+    if (hasSub) {
+      const subFs = Math.max(6, fs * 0.72)
+      const subCharsPerLine = Math.max(1, Math.floor(innerW / subFs))
+      const subLines = Math.max(1, Math.ceil(subUnits / subCharsPerLine))
+      totalH += 2 + subLines * subFs * 1.2
+    }
+    if (totalH <= innerH && fs <= innerW) return fs
+  }
+  return minFs
+}
+
 function imageMaskStyle(shape: HmiImage): Record<string, string> {
   const color = paintColor(shape.color, props.doc)
   if (!color) return {}
@@ -321,13 +359,13 @@ function splitParts(item: HmiItem): string[] {
       <div
         v-else-if="shape.type === 'block'"
         data-node
-        class="flex flex-col items-center justify-center px-2"
-        :style="{ ...boxStyle(shape), color: paintColor(shape.color, doc, '#222222'), fontSize: fontPx(shape.font) + 'px', ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
+        class="flex flex-col items-center justify-center overflow-hidden text-center leading-tight"
+        :style="{ ...boxStyle(shape), padding: shape.w < 24 || shape.h < 20 ? '1px' : '2px 4px', color: paintColor(shape.color, doc, '#222222'), fontSize: blockPreviewFontPx(shape) + 'px', ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
         @pointerdown="onTarget($event, shapeKey(index))"
         @contextmenu="onMenu($event, shapeKey(index))"
       >
-        <span class="truncate font-semibold">{{ shape.key || '功能块' }}</span>
-        <span v-if="(shape.key ?? '').trim().toUpperCase() === 'LINK' && linkShowsLast(shape.params)" class="mt-1 truncate text-[0.7em] opacity-80">上次通信 14:32</span>
+        <span class="max-w-full break-all font-semibold">{{ shape.key || '功能块' }}</span>
+        <span v-if="(shape.key ?? '').trim().toUpperCase() === 'LINK' && linkShowsLast(shape.params)" class="mt-0.5 max-w-full break-all text-[0.72em] opacity-80">上次通信 14:32</span>
       </div>
       <div
         v-else-if="shape.type === 'button'"
