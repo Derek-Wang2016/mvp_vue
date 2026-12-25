@@ -55,6 +55,25 @@ export function splitTextDir(item: HmiItem): 'horizontal' | 'vertical' {
   return item.flow === 'row' ? 'vertical' : 'horizontal'
 }
 
+/** 拆分块是否打开图标。只有显式 `true` 才查字典。 */
+export function splitIconOn(item: HmiItem): boolean {
+  return item.type === 'split' && item.icon === true
+}
+
+/** 拆分块图标位置。缺省 start。 */
+export function splitIconPos(item: HmiItem): 'start' | 'end' {
+  return item.icon_pos === 'end' ? 'end' : 'start'
+}
+
+/** 拆分块图标边长。未配置时跟随字号。 */
+export function splitIconSize(item: HmiItem): number {
+  if (item.icon_size != null && item.icon_size > 0) return item.icon_size
+  return fontPx(item.font)
+}
+
+/** 图标与文字间距，像素。 */
+export const SPLIT_ICON_GAP = 4
+
 /**
  * 把替换值里的转义写法还原成真实字符。
  * `\s` 是一个空格，`\t` 是制表符，`\n` 是换行，`\\` 是反斜杠本身。
@@ -251,8 +270,6 @@ function exportItem(item: HmiItem, card: HmiCard): Record<string, unknown> {
   const next: Record<string, unknown> = { ...item }
   delete next.colors
   delete next.icons
-  delete next.icon
-  delete next.icon_size
   if (item.type === 'qrcode') next.size = qrSide(card, item)
   if (!String(next.mask ?? '').trim()) {
     delete next.mask
@@ -272,6 +289,25 @@ function exportItem(item: HmiItem, card: HmiCard): Record<string, unknown> {
     else if (item.flow !== 'row' && dir === 'vertical') next.text_dir = 'vertical'
     else delete next.text_dir
     if (!(item.flow === 'row' && dir === 'horizontal')) delete next.min_w
+    if (item.icon === true) {
+      next.icon = true
+      if (item.icon_pos === 'end') next.icon_pos = 'end'
+      else delete next.icon_pos
+      if (item.icon_size != null && item.icon_size > 0) next.icon_size = item.icon_size
+      else delete next.icon_size
+      if (item.icon_color?.trim()) next.icon_color = item.icon_color.trim()
+      else delete next.icon_color
+    } else {
+      delete next.icon
+      delete next.icon_pos
+      delete next.icon_size
+      delete next.icon_color
+    }
+  } else {
+    delete next.icon
+    delete next.icon_pos
+    delete next.icon_size
+    delete next.icon_color
   }
   return next
 }

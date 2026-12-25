@@ -9,6 +9,8 @@
 7.图片只作为形状装饰，拉伸到指定宽高。`src` 相对程序目录；`url` 为可访问地址，有值时从该地址取图。上传图片会把文件服务的完整地址写入 `url`，例如 `http://主机:3002/api/hmi/files/{id}`
 8.支持 HTML 预览。设备 JSON 只有 version、shapes、cards
 9.拆分块设备端：未写 `text_dir` 时保持原行为。`flow=row` 且 `text_dir=horizontal` 时用 flex row wrap；块宽 `LV_SIZE_CONTENT`，最小宽度 `min_w`（缺省 73），最大宽度 100%；块高 `item_h`；文字水平、单行裁切。
+10.拆分块可配置图标。格子上 `icon` 为 `true` 时打开，缺省关闭。打开后，每一块用替换后的块文字查页面 `icons` 字典；字典项选系统图标或导入的 SVG。查到则画图标，查不到则只显示文字。`icon_pos` 取 `start` / `end`，缺省 `start`。水平文字时 `start` 在左、`end` 在右；竖直文字时 `start` 在上、`end` 在下。`icon_size` 为像素，留空跟随该格字号。`icon_color` 为 `#RRGGBB`，留空跟随该格文字颜色。图标与文字间距 4 像素。未打开 `icon` 的旧工程外观不变。
+11.拆分块图标设备端：仅当格子 `icon` 为 `true` 时画图标。按块文字取根上 `icons` 里对应项的 `svg`。`icon_pos`、`icon_size`、`icon_color` 缺省规则与第 10 条相同。图标占位计入块内，文字区域相应缩小；块的 `item_h` / `min_w` 规则不变。
 
 
 数据json一般如下：

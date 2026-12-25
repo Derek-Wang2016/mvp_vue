@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { ICON_OPTIONS } from '../icons/catalog'
 import { LVGL_SYMBOLS, lvglSymbolName } from '../icons/lvglSymbols'
 import TablerImport from './TablerImport.vue'
-import { fontPx, iconId, qrSide, splitTextDir } from '../resolve'
+import { fontPx, iconId, qrSide, splitIconOn, splitIconPos, splitTextDir } from '../resolve'
 import { resolveIcon } from '../icons/lvglSvg'
 import type { HmiButton, HmiCard, HmiItem, HmiPage, HmiReplaceRule, HmiShape, Selection } from '../types'
 import { getApiBase } from '../config'
@@ -697,6 +697,27 @@ function colorTable(parsed: unknown): Record<string, string> | null {  const sou
       <label class="block">块内边距<NumberField :value="item.pad ?? 0" @input="emit('patchItem', { pad: num(($event.target as HTMLInputElement).value) })" /></label>
       <ColorField label="默认底色" :model-value="item.default_color ?? '#7C7C7C'" @update="emit('patchItem', { default_color: $event })" />
       <p class="text-xs text-slate-500">每块底色按文字查页面颜色字典，没有则用默认底色。</p>
+      <label class="flex items-center gap-2">显示图标
+        <input type="checkbox" :checked="splitIconOn(item)" @change="emit('patchItem', { icon: ($event.target as HTMLInputElement).checked ? true : undefined })" />
+      </label>
+      <template v-if="splitIconOn(item)">
+        <p class="text-xs text-slate-500">每块按替换后的文字查页面图标字典。没有对应图标时只显示文字。</p>
+        <label class="block">图标位置
+          <select class="field" :value="splitIconPos(item)" @change="emit('patchItem', { icon_pos: ($event.target as HTMLSelectElement).value === 'end' ? 'end' : undefined })">
+            <option value="start">start</option>
+            <option value="end">end</option>
+          </select>
+        </label>
+        <label class="block">图标尺寸 px
+          <NumberField
+            min="0"
+            :placeholder="String(fontPx(item.font))"
+            :value="item.icon_size ?? ''"
+            @input="emit('patchItem', { icon_size: ($event.target as HTMLInputElement).value === '' ? undefined : Math.max(0, num(($event.target as HTMLInputElement).value)) || undefined })"
+          />
+        </label>
+        <ColorField label="图标颜色，留空跟随文字" :model-value="item.icon_color ?? ''" @update="emit('patchItem', { icon_color: $event || undefined })" />
+      </template>
       <div class="rounded border border-slate-700 p-2">
         <div class="mb-1 flex items-center justify-between gap-2">
           <span class="text-slate-300">字符替换</span>

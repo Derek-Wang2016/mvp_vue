@@ -4,7 +4,7 @@ import { currentPage, LIMITS, type HmiBlock, type HmiButton, type HmiDocument, t
 import { cardKey, shapeKey } from '../geometry'
 import { paintSvg, resolveIcon } from '../icons/lvglSvg'
 import { lvglSymbolName } from '../icons/lvglSymbols'
-import { applyMask, applyReplace, fontPx, formatClock, lookupColor, paintColor, qrSide, sampleValue, splitTextDir, textAlign, trackSizes } from '../resolve'
+import { applyMask, applyReplace, fontPx, formatClock, lookupColor, paintColor, qrSide, sampleValue, SPLIT_ICON_GAP, splitIconOn, splitIconPos, splitIconSize, splitTextDir, textAlign, trackSizes } from '../resolve'
 import { getApiBase } from '../config'
 import QrPreview from './QrPreview.vue'
 
@@ -334,6 +334,24 @@ function splitBoxClass(item: HmiItem): string {
   return 'flex-col'
 }
 
+function splitPartIcon(item: HmiItem, part: string): string {
+  if (!splitIconOn(item)) return ''
+  const svg = resolveIcon(props.doc.icons?.[part], props.doc.library)
+  if (!svg) return ''
+  const color = paintColor(item.icon_color, props.doc) || paintColor(item.color, props.doc, '#FFFFFF')
+  return paintSvg(svg, color)
+}
+
+/** 打开图标后，按文字方向和 start/end 排列图标与文字。 */
+function splitChipIconLayout(item: HmiItem): Record<string, string> {
+  if (!splitIconOn(item)) return {}
+  const end = splitIconPos(item) === 'end'
+  if (splitVertical(item)) {
+    return { flexDirection: end ? 'column-reverse' : 'column', gap: `${SPLIT_ICON_GAP}px` }
+  }
+  return { flexDirection: end ? 'row-reverse' : 'row', gap: `${SPLIT_ICON_GAP}px` }
+}
+
 function splitChipStyle(item: HmiItem): Record<string, string> {
   const size = `${item.item_h ?? 73}px`
   const pad = `${item.pad ?? 0}px`
@@ -510,10 +528,17 @@ function splitChipStyle(item: HmiItem): Record<string, string> {
                 borderRadius: `${item.radius ?? 0}px`,
                 overflow: 'hidden',
                 ...splitChipStyle(item),
+                ...splitChipIconLayout(item),
                 alignItems: 'center',
                 justifyContent: item.align === 'start' ? 'flex-start' : item.align === 'end' ? 'flex-end' : 'center',
               }"
             >
+              <span
+                v-if="splitPartIcon(item, part)"
+                class="shrink-0 [&>svg]:h-full [&>svg]:w-full"
+                :style="{ width: splitIconSize(item) + 'px', height: splitIconSize(item) + 'px' }"
+                v-html="splitPartIcon(item, part)"
+              />
               <span v-if="splitVertical(item)" :style="{ writingMode: 'vertical-rl', textOrientation: 'upright', lineHeight: '1' }">{{ part }}</span>
               <template v-else>{{ part }}</template>
             </div>

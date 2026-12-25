@@ -171,6 +171,14 @@ export interface HmiItem {
   /** 格子圆角，像素。缺省 0。split 时作用于内部每一块。 */
   radius?: number
   default_color?: string
+  /** 为 true 时，每一块按替换后的文字查页面 icons 字典并显示图标。缺省关闭。 */
+  icon?: boolean
+  /** 图标相对文字的位置。start 在前，end 在后。水平文字对应左右，竖直文字对应上下。缺省 start。 */
+  icon_pos?: 'start' | 'end'
+  /** 图标边长，像素。留空跟随该格字号。 */
+  icon_size?: number
+  /** 图标颜色。`#RRGGBB`。留空跟随该格文字颜色。 */
+  icon_color?: string
   /**
    * 字符替换表，按数组顺序逐条执行（前一条的结果进入后一条），设备端 LVGL 重绘时同样执行。
    * `from` 是待替换的字面文本，`to` 是替换结果，支持转义：`\s` 一个空格、`\t` 制表符、
