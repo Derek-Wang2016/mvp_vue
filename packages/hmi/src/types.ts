@@ -156,10 +156,17 @@ export interface HmiItem {
   rowspan?: number
   size?: number
   split?: string
-  /** column 为纵向，row 为从左往右的列。缺省 column。 */
+  /** column 为纵向，row 为从左往右。缺省 column。 */
   flow?: 'column' | 'row'
+  /**
+   * 文字方向。缺省时：`flow` 为 `row` 视为竖直，其余视为水平。
+   * `row` + `horizontal` 时块宽至少为 `min_w`，文字更宽则撑开，超出格子宽度后换行。
+   */
+  text_dir?: 'horizontal' | 'vertical'
   item_h?: number
-  /** 块内沿对齐方向的内边距。竹简列作用在上下，横条作用在左右。 */
+  /** 横向且水平文字时的最小块宽，像素。缺省 73。文字更宽时块宽跟随文字。 */
+  min_w?: number
+  /** 块内沿对齐方向的内边距。竖直文字作用在上下，水平文字作用在左右。 */
   pad?: number
   /** 格子圆角，像素。缺省 0。split 时作用于内部每一块。 */
   radius?: number

@@ -49,6 +49,12 @@ export function textAlign(align: HmiItem['align']): 'left' | 'center' | 'right' 
   return 'center'
 }
 
+/** 拆分块文字方向。未写 `text_dir` 时，横向旧工程视为竖直，其余视为水平。 */
+export function splitTextDir(item: HmiItem): 'horizontal' | 'vertical' {
+  if (item.text_dir === 'horizontal' || item.text_dir === 'vertical') return item.text_dir
+  return item.flow === 'row' ? 'vertical' : 'horizontal'
+}
+
 /**
  * 把替换值里的转义写法还原成真实字符。
  * `\s` 是一个空格，`\t` 是制表符，`\n` 是换行，`\\` 是反斜杠本身。
@@ -259,6 +265,14 @@ function exportItem(item: HmiItem, card: HmiCard): Record<string, unknown> {
     .map((rule) => ({ from: rule.from, to: rule.to ?? '' }))
   if (rules.length > 0) next.replace = rules
   else delete next.replace
+  // 拆分块文字方向：缺省不写。横向且水平文字必须写出，否则设备会按旧规则当成竖排。
+  if (item.type === 'split') {
+    const dir = splitTextDir(item)
+    if (item.flow === 'row' && dir === 'horizontal') next.text_dir = 'horizontal'
+    else if (item.flow !== 'row' && dir === 'vertical') next.text_dir = 'vertical'
+    else delete next.text_dir
+    if (!(item.flow === 'row' && dir === 'horizontal')) delete next.min_w
+  }
   return next
 }
 

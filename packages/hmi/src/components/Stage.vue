@@ -4,7 +4,7 @@ import { currentPage, LIMITS, type HmiBlock, type HmiButton, type HmiDocument, t
 import { cardKey, shapeKey } from '../geometry'
 import { paintSvg, resolveIcon } from '../icons/lvglSvg'
 import { lvglSymbolName } from '../icons/lvglSymbols'
-import { applyMask, applyReplace, fontPx, formatClock, lookupColor, paintColor, qrSide, sampleValue, textAlign, trackSizes } from '../resolve'
+import { applyMask, applyReplace, fontPx, formatClock, lookupColor, paintColor, qrSide, sampleValue, splitTextDir, textAlign, trackSizes } from '../resolve'
 import { getApiBase } from '../config'
 import QrPreview from './QrPreview.vue'
 
@@ -314,6 +314,67 @@ function splitParts(item: HmiItem): string[] {
     .map((part) => applyReplace(part.trim(), item.replace))
     .filter(Boolean)
 }
+
+function splitIsRow(item: HmiItem): boolean {
+  return item.flow === 'row'
+}
+
+function splitVertical(item: HmiItem): boolean {
+  return splitTextDir(item) === 'vertical'
+}
+
+/** 横向且水平文字：块宽至少为 min_w，文字更宽则撑开，超出格子后换行。 */
+function splitWrap(item: HmiItem): boolean {
+  return splitIsRow(item) && !splitVertical(item)
+}
+
+function splitBoxClass(item: HmiItem): string {
+  if (splitWrap(item)) return 'flex-row flex-wrap content-start'
+  if (splitIsRow(item)) return 'flex-row items-stretch'
+  return 'flex-col'
+}
+
+function splitChipStyle(item: HmiItem): Record<string, string> {
+  const size = `${item.item_h ?? 73}px`
+  const pad = `${item.pad ?? 0}px`
+  if (splitWrap(item)) {
+    return {
+      width: 'max-content',
+      minWidth: `min(${item.min_w ?? 73}px, 100%)`,
+      maxWidth: '100%',
+      height: size,
+      flex: 'none',
+      paddingLeft: pad,
+      paddingRight: pad,
+      whiteSpace: 'nowrap',
+    }
+  }
+  if (splitIsRow(item)) {
+    return {
+      flexDirection: 'column',
+      width: size,
+      maxWidth: size,
+      height: '100%',
+      flex: 'none',
+      paddingTop: pad,
+      paddingBottom: pad,
+    }
+  }
+  if (splitVertical(item)) {
+    return {
+      height: size,
+      width: '100%',
+      paddingTop: pad,
+      paddingBottom: pad,
+    }
+  }
+  return {
+    height: size,
+    width: '100%',
+    paddingLeft: pad,
+    paddingRight: pad,
+  }
+}
 </script>
 
 <template>
@@ -435,7 +496,7 @@ function splitParts(item: HmiItem): string[] {
           <div
             v-else-if="item.type === 'split'"
             class="flex h-full w-full"
-            :class="item.flow === 'row' ? 'flex-row items-stretch' : 'flex-col'"
+            :class="splitBoxClass(item)"
             :style="{ gap: `${item.gap ?? 8}px`, alignSelf: 'stretch' }"
           >
             <div
@@ -448,27 +509,12 @@ function splitParts(item: HmiItem): string[] {
                 boxSizing: 'border-box',
                 borderRadius: `${item.radius ?? 0}px`,
                 overflow: 'hidden',
-                ...(item.flow === 'row'
-                  ? {
-                      flexDirection: 'column',
-                      width: `${item.item_h ?? 73}px`,
-                      maxWidth: `${item.item_h ?? 73}px`,
-                      height: '100%',
-                      flex: 'none',
-                      paddingTop: `${item.pad ?? 0}px`,
-                      paddingBottom: `${item.pad ?? 0}px`,
-                    }
-                  : {
-                      height: `${item.item_h ?? 73}px`,
-                      width: '100%',
-                      paddingLeft: `${item.pad ?? 0}px`,
-                      paddingRight: `${item.pad ?? 0}px`,
-                    }),
+                ...splitChipStyle(item),
                 alignItems: 'center',
                 justifyContent: item.align === 'start' ? 'flex-start' : item.align === 'end' ? 'flex-end' : 'center',
               }"
             >
-              <span v-if="item.flow === 'row'" :style="{ writingMode: 'vertical-rl', textOrientation: 'upright', lineHeight: '1' }">{{ part }}</span>
+              <span v-if="splitVertical(item)" :style="{ writingMode: 'vertical-rl', textOrientation: 'upright', lineHeight: '1' }">{{ part }}</span>
               <template v-else>{{ part }}</template>
             </div>
           </div>

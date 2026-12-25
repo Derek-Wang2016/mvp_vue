@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { ICON_OPTIONS } from '../icons/catalog'
 import { LVGL_SYMBOLS, lvglSymbolName } from '../icons/lvglSymbols'
 import TablerImport from './TablerImport.vue'
-import { fontPx, iconId, qrSide } from '../resolve'
+import { fontPx, iconId, qrSide, splitTextDir } from '../resolve'
 import { resolveIcon } from '../icons/lvglSvg'
 import type { HmiButton, HmiCard, HmiItem, HmiPage, HmiReplaceRule, HmiShape, Selection } from '../types'
 import { getApiBase } from '../config'
@@ -143,6 +143,34 @@ function removeReplaceRule(index: number) {
   if (!props.item) return
   const rules = (props.item.replace ?? []).filter((_, i) => i !== index)
   emit('patchItem', { replace: rules.length ? rules : undefined })
+}
+
+function splitItemHLabel(item: HmiItem): string {
+  return item.flow === 'row' && splitTextDir(item) === 'vertical' ? '列宽' : '块高'
+}
+
+/** 切到横向时，旧工程没有 text_dir，写入 vertical 以保持竖排。切回纵向时，水平文字是缺省，可删掉该字段。 */
+function patchSplitFlow(value: string) {
+  if (!props.item) return
+  if (value === 'row') {
+    const patch: Partial<HmiItem> = { flow: 'row' }
+    if (props.item.text_dir !== 'horizontal' && props.item.text_dir !== 'vertical') patch.text_dir = 'vertical'
+    emit('patchItem', patch)
+    return
+  }
+  const patch: Partial<HmiItem> = { flow: undefined }
+  if (splitTextDir(props.item) === 'horizontal') patch.text_dir = undefined
+  emit('patchItem', patch)
+}
+
+function patchSplitTextDir(value: string) {
+  if (!props.item) return
+  const dir = value === 'vertical' ? 'vertical' : 'horizontal'
+  if (props.item.flow === 'row') {
+    emit('patchItem', { text_dir: dir === 'horizontal' ? 'horizontal' : undefined })
+    return
+  }
+  emit('patchItem', { text_dir: dir === 'vertical' ? 'vertical' : undefined })
 }
 function addLibraryIcon(icon: { id: string; svg: string }) {
   emit('patchLibrary', { ...props.library, [icon.id]: icon.svg })
@@ -651,13 +679,20 @@ function colorTable(parsed: unknown): Record<string, string> | null {  const sou
     </template>
     <template v-if="item.type === 'split'">
       <label class="block">方向
-        <select class="field" :value="item.flow === 'row' ? 'row' : 'column'" @input="emit('patchItem', { flow: ($event.target as HTMLSelectElement).value === 'row' ? 'row' : undefined })">
+        <select class="field" :value="item.flow === 'row' ? 'row' : 'column'" @input="patchSplitFlow(($event.target as HTMLSelectElement).value)">
           <option value="column">纵向</option>
           <option value="row">横向</option>
         </select>
       </label>
+      <label class="block">文字方向
+        <select class="field" :value="splitTextDir(item)" @input="patchSplitTextDir(($event.target as HTMLSelectElement).value)">
+          <option value="horizontal">水平</option>
+          <option value="vertical">竖直</option>
+        </select>
+      </label>
       <label class="block">分隔符<input class="field" maxlength="1" :value="item.split ?? ','" @input="emit('patchItem', { split: ($event.target as HTMLInputElement).value })" /></label>
-      <label class="block">{{ item.flow === 'row' ? '列宽' : '块高' }}<NumberField :value="item.item_h ?? 73" @input="emit('patchItem', { item_h: num(($event.target as HTMLInputElement).value) })" /></label>
+      <label class="block">{{ splitItemHLabel(item) }}<NumberField :value="item.item_h ?? 73" @input="emit('patchItem', { item_h: num(($event.target as HTMLInputElement).value) })" /></label>
+      <label v-if="item.flow === 'row' && splitTextDir(item) === 'horizontal'" class="block">最小宽度<NumberField :value="item.min_w ?? 73" @input="emit('patchItem', { min_w: num(($event.target as HTMLInputElement).value) })" /></label>
       <label class="block">块间距<NumberField :value="item.gap ?? 8" @input="emit('patchItem', { gap: num(($event.target as HTMLInputElement).value) })" /></label>
       <label class="block">块内边距<NumberField :value="item.pad ?? 0" @input="emit('patchItem', { pad: num(($event.target as HTMLInputElement).value) })" /></label>
       <ColorField label="默认底色" :model-value="item.default_color ?? '#7C7C7C'" @update="emit('patchItem', { default_color: $event })" />

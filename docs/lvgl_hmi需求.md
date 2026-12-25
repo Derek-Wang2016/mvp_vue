@@ -2,12 +2,13 @@
 
 1.hmi程序提供底层形状和绝对定位卡片
 2.卡片内部是栅格，不嵌套容器，也不在卡片里再套卡片
-3.格子分 label、value、qrcode、split，标题和数值可以左右并排并设置间距。split 缺省纵向；`flow` 为 `row` 时按列从左往右排，此时 `item_h` 是列宽
+3.格子分 label、value、qrcode、split，标题和数值可以左右并排并设置间距。split 用 `flow` 表示项展开方向（缺省 `column` 纵向，`row` 从左往右），用 `text_dir` 表示文字方向（`horizontal` 水平，`vertical` 竖直）。未写 `text_dir` 时：`flow` 为 `row` 视为竖直，其余视为水平。`column` + 水平：块纵向铺满，`item_h` 为块高。`row` + 竖直：按列从左往右排，`item_h` 为列宽。`row` + `horizontal`：文字水平，块宽至少为 `min_w`（缺省 73），文字更宽则撑开，超出格子宽度后换行，`item_h` 为块高；单块宽于格子时块宽钳到格子宽，文字单行裁切。`column` + `vertical`：块仍纵向铺满、高度 `item_h`，文字竖排。水平文字的 `pad` 作用在左右，竖直文字作用在上下。
 4.页面根据目标设备显示屏进行配置，如现在需要完成1024X600的屏幕
 5.卡片显示和数据查询 json 配对，预览使用样例数据，样例不写入设备 JSON
 6.颜色直接写 #RRGGBB
 7.图片只作为形状装饰，拉伸到指定宽高。`src` 相对程序目录；`url` 为可访问地址，有值时从该地址取图。上传图片会把文件服务的完整地址写入 `url`，例如 `http://主机:3002/api/hmi/files/{id}`
 8.支持 HTML 预览。设备 JSON 只有 version、shapes、cards
+9.拆分块设备端：未写 `text_dir` 时保持原行为。`flow=row` 且 `text_dir=horizontal` 时用 flex row wrap；块宽 `LV_SIZE_CONTENT`，最小宽度 `min_w`（缺省 73），最大宽度 100%；块高 `item_h`；文字水平、单行裁切。
 
 
 数据json一般如下：
