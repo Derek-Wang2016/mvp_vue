@@ -414,7 +414,7 @@ function onWheel(event: WheelEvent) {
           />
           <div
             v-if="selectionFrame && !single?.locked"
-            class="pointer-events-none absolute z-20 border border-sky-400"
+            class="pointer-events-none absolute z-[1000] border border-sky-400"
             :style="{
               left: selectionFrame.x + (dragOffset?.dx ?? 0) + 'px',
               top: selectionFrame.y + (dragOffset?.dy ?? 0) + 'px',
@@ -447,12 +447,12 @@ function onWheel(event: WheelEvent) {
           </div>
           <span
             v-if="showPosition && single"
-            class="pointer-events-none absolute bg-black/60 px-1 text-[10px] text-yellow-300"
+            class="pointer-events-none absolute z-[1000] bg-black/60 px-1 text-[10px] text-yellow-300"
             :style="{ left: single.x + 'px', top: (single.y - 14) + 'px' }"
           >{{ Math.round(single.x) }}, {{ Math.round(single.y) }}</span>
           <div
             v-if="boxSelect"
-            class="pointer-events-none absolute border border-sky-400 bg-sky-400/20"
+            class="pointer-events-none absolute z-[1000] border border-sky-400 bg-sky-400/20"
             :style="{
               left: Math.min(boxSelect.x1, boxSelect.x2) + 'px',
               top: Math.min(boxSelect.y1, boxSelect.y2) + 'px',

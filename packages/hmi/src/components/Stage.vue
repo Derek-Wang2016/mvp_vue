@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { currentPage, LIMITS, type HmiBlock, type HmiButton, type HmiDocument, type HmiIconShape, type HmiImage, type HmiItem, type HmiShape, type Selection } from '../types'
+import { currentPage, LIMITS, type CornerRadiusFields, type HmiBlock, type HmiButton, type HmiDocument, type HmiIconShape, type HmiImage, type HmiItem, type HmiShape, type Selection } from '../types'
 import { cardKey, shapeKey } from '../geometry'
+import { layerZ, paintFallbackZ } from '../layer'
 import { paintSvg, resolveIcon } from '../icons/lvglSvg'
 import { lvglSymbolName } from '../icons/lvglSymbols'
-import { applyMask, applyReplace, fontPx, formatClock, lookupColor, paintColor, qrSide, sampleValue, SPLIT_ICON_GAP, splitIconOn, splitIconPos, splitIconSize, splitTextDir, textAlign, trackSizes } from '../resolve'
+import { applyMask, applyReplace, fontPx, formatClock, formatCornerRadiusCss, hasCornerRadius, lookupColor, paintColor, qrSide, resolveCornerRadii, sampleValue, SPLIT_ICON_GAP, splitIconOn, splitIconPos, splitIconSize, splitTextDir, textAlign, trackSizes } from '../resolve'
 import { getApiBase } from '../config'
 import QrPreview from './QrPreview.vue'
 
@@ -31,6 +32,14 @@ const now = computed(() => props.doc.sample && tick.value)
 
 function selectedShape(index: number) {
   return props.selectedKeys.includes(shapeKey(index))
+}
+function shapeLayer(index: number) {
+  const shape = page.value.shapes[index]
+  return layerZ(shape ?? {}, paintFallbackZ(page.value, 'shape', index))
+}
+function cardLayer(index: number) {
+  const card = page.value.cards[index]
+  return layerZ(card ?? {}, paintFallbackZ(page.value, 'card', index))
 }
 function selectedCard(index: number) {
   return props.selectedKeys.includes(cardKey(index)) || (props.selection?.kind === 'item' && props.selection.card === index)
@@ -68,7 +77,7 @@ function selectedItem(card: number, index: number) {
   return props.selection?.kind === 'item' && props.selection.card === card && props.selection.index === index
 }
 
-function boxStyle(node: { x: number; y: number; w: number; h: number; bg?: string; radius?: number; border_w?: number; border_color?: string; shadow?: { width?: number; color?: string; ofs_x?: number; ofs_y?: number } }, circle = false) {
+function boxStyle(node: { x: number; y: number; w: number; h: number; bg?: string; radius?: number; border_w?: number; border_color?: string; shadow?: { width?: number; color?: string; ofs_x?: number; ofs_y?: number } } & CornerRadiusFields, circle = false) {
   const shadow = node.shadow
   const style: Record<string, string> = {
     position: 'absolute',
@@ -77,9 +86,10 @@ function boxStyle(node: { x: number; y: number; w: number; h: number; bg?: strin
     width: `${node.w}px`,
     height: `${node.h}px`,
     background: paintColor(node.bg, props.doc) || 'transparent',
-    borderRadius: circle ? '50%' : `${node.radius ?? 0}px`,
+    borderRadius: circle ? '50%' : formatCornerRadiusCss(resolveCornerRadii(node)),
     boxSizing: 'border-box',
   }
+  if (!circle && hasCornerRadius(node)) style.overflow = 'hidden'
   const border = paintColor(node.border_color, props.doc)
   if ((node.border_w ?? 0) > 0 && border) style.border = `${node.border_w}px solid ${border}`
   const shadowColor = paintColor(shadow?.color, props.doc, '#000')
@@ -413,7 +423,7 @@ function splitChipStyle(item: HmiItem): Record<string, string> {
       <div
         v-if="shape.type === 'line'"
         data-node
-        :style="{ ...lineStyle(shape, shapeKey(index)), outline: selectedShape(index) ? '1px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
+        :style="{ ...lineStyle(shape, shapeKey(index)), zIndex: shapeLayer(index), outline: selectedShape(index) ? '1px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
         @pointerdown="onTarget($event, shapeKey(index))"
         @contextmenu="onMenu($event, shapeKey(index))"
       />
@@ -424,14 +434,14 @@ function splitChipStyle(item: HmiItem): Record<string, string> {
         @dragstart.prevent
         alt=""
         data-node
-        :style="{ ...boxStyle(shape), objectFit: 'fill', opacity: imageOpacity(shape), ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
+        :style="{ ...boxStyle(shape), zIndex: shapeLayer(index), objectFit: 'fill', opacity: imageOpacity(shape), ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
         @pointerdown="onTarget($event, shapeKey(index))"
         @contextmenu="onMenu($event, shapeKey(index))"
       />
       <div
         v-else-if="shape.type === 'image'"
         data-node
-        :style="{ ...boxStyle(shape), ...imageMaskStyle(shape), opacity: imageOpacity(shape), ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
+        :style="{ ...boxStyle(shape), zIndex: shapeLayer(index), ...imageMaskStyle(shape), opacity: imageOpacity(shape), ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
         @pointerdown="onTarget($event, shapeKey(index))"
         @contextmenu="onMenu($event, shapeKey(index))"
       />
@@ -439,7 +449,7 @@ function splitChipStyle(item: HmiItem): Record<string, string> {
         v-else-if="shape.type === 'block'"
         data-node
         class="flex flex-col items-center justify-center overflow-hidden text-center leading-tight"
-        :style="{ ...boxStyle(shape), padding: shape.w < 24 || shape.h < 20 ? '1px' : '2px 4px', color: paintColor(shape.color, doc, '#222222'), fontSize: blockPreviewFontPx(shape) + 'px', ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
+        :style="{ ...boxStyle(shape), zIndex: shapeLayer(index), padding: shape.w < 24 || shape.h < 20 ? '1px' : '2px 4px', color: paintColor(shape.color, doc, '#222222'), fontSize: blockPreviewFontPx(shape) + 'px', ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
         @pointerdown="onTarget($event, shapeKey(index))"
         @contextmenu="onMenu($event, shapeKey(index))"
       >
@@ -451,7 +461,7 @@ function splitChipStyle(item: HmiItem): Record<string, string> {
         data-node
         class="flex items-center justify-center gap-1 px-2"
         :class="shape.icon_pos === 'right' ? 'flex-row-reverse' : shape.icon_pos === 'top' ? 'flex-col' : shape.icon_pos === 'bottom' ? 'flex-col-reverse' : 'flex-row'"
-        :style="{ ...boxStyle(shape), color: paintColor(shape.color, doc, '#FFFFFF'), fontSize: fontPx(shape.font) + 'px', ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
+        :style="{ ...boxStyle(shape), zIndex: shapeLayer(index), color: paintColor(shape.color, doc, '#FFFFFF'), fontSize: fontPx(shape.font) + 'px', ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
         @pointerdown="onTarget($event, shapeKey(index))"
         @contextmenu="onMenu($event, shapeKey(index))"
       >
@@ -474,7 +484,7 @@ function splitChipStyle(item: HmiItem): Record<string, string> {
         v-else-if="shape.type === 'icon'"
         data-node
         class="[&>svg]:h-full [&>svg]:w-full"
-        :style="{ ...boxStyle(shape), ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
+        :style="{ ...boxStyle(shape), zIndex: shapeLayer(index), ...dragStyle(shapeKey(index), !!shape.locked), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
         v-html="shapeIcon(shape)"
         @pointerdown="onTarget($event, shapeKey(index))"
         @contextmenu="onMenu($event, shapeKey(index))"
@@ -482,7 +492,7 @@ function splitChipStyle(item: HmiItem): Record<string, string> {
       <div
         v-else
         data-node
-        :style="{ ...boxStyle(shape, shape.type === 'circle'), ...dragStyle(shapeKey(index), !!shape.locked, shapeRotation(shape)), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
+        :style="{ ...boxStyle(shape, shape.type === 'circle'), zIndex: shapeLayer(index), ...dragStyle(shapeKey(index), !!shape.locked, shapeRotation(shape)), outline: selectedShape(index) ? '2px solid #38bdf8' : 'none', cursor: shape.locked ? 'default' : 'grab' }"
         @pointerdown="onTarget($event, shapeKey(index))"
         @contextmenu="onMenu($event, shapeKey(index))"
       />
@@ -492,7 +502,7 @@ function splitChipStyle(item: HmiItem): Record<string, string> {
       v-for="(card, cardIndex) in page.cards"
       :key="'c' + cardIndex"
       data-node
-      :style="{ ...boxStyle(card), ...dragStyle(cardKey(cardIndex), !!card.locked), outline: selectedCard(cardIndex) ? '2px solid #38bdf8' : 'none', cursor: card.locked ? 'default' : 'grab' }"
+      :style="{ ...boxStyle(card), zIndex: cardLayer(cardIndex), ...dragStyle(cardKey(cardIndex), !!card.locked), outline: selectedCard(cardIndex) ? '2px solid #38bdf8' : 'none', cursor: card.locked ? 'default' : 'grab' }"
       @pointerdown="onTarget($event, cardKey(cardIndex))"
       @contextmenu="onMenu($event, cardKey(cardIndex))"
     >

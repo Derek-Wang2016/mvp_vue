@@ -1,6 +1,72 @@
 import { resolveIcon } from './icons/lvglSvg'
 import { lvglSymbolName } from './icons/lvglSymbols'
-import { currentPage, FONT_PX, LIMITS, type HmiCard, type HmiDocument, type HmiItem, type HmiPage, type HmiReplaceRule, type HmiShape } from './types'
+import { currentPage, FONT_PX, LIMITS, type CornerRadiusFields, type HmiCard, type HmiDocument, type HmiItem, type HmiPage, type HmiReplaceRule, type HmiShape } from './types'
+
+export interface CornerRadii {
+  tl: number
+  tr: number
+  br: number
+  bl: number
+}
+
+function cornerPx(value: number | undefined, fallback: number): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, value)
+  return fallback
+}
+
+/** 解析四角圆角。未单独配置的角回退到 radius，再回退到 0。 */
+export function resolveCornerRadii(node: CornerRadiusFields | undefined): CornerRadii {
+  const fallback = cornerPx(node?.radius, 0)
+  return {
+    tl: cornerPx(node?.radius_tl, fallback),
+    tr: cornerPx(node?.radius_tr, fallback),
+    br: cornerPx(node?.radius_br, fallback),
+    bl: cornerPx(node?.radius_bl, fallback),
+  }
+}
+
+export function cornersEqual(corners: CornerRadii): boolean {
+  return corners.tl === corners.tr && corners.tr === corners.br && corners.br === corners.bl
+}
+
+/** CSS border-radius：左上 右上 右下 左下。 */
+export function formatCornerRadiusCss(corners: CornerRadii): string {
+  return `${corners.tl}px ${corners.tr}px ${corners.br}px ${corners.bl}px`
+}
+
+export function hasCornerRadius(node: CornerRadiusFields | undefined): boolean {
+  const corners = resolveCornerRadii(node)
+  return corners.tl > 0 || corners.tr > 0 || corners.br > 0 || corners.bl > 0
+}
+
+/**
+ * 导出四角圆角。四角相等时只写 radius，旧设备 JSON 外观不变。
+ * 四角不等时写出四个角，并保留 radius 作为缺角回退。
+ */
+export function exportCornerRadii(node: CornerRadiusFields): CornerRadiusFields {
+  const corners = resolveCornerRadii(node)
+  if (cornersEqual(corners)) {
+    return { radius: corners.tl }
+  }
+  return {
+    radius: cornerPx(node.radius, corners.tl),
+    radius_tl: corners.tl,
+    radius_tr: corners.tr,
+    radius_br: corners.br,
+    radius_bl: corners.bl,
+  }
+}
+
+function applyExportedRadii<T extends CornerRadiusFields>(node: T): T {
+  const next = { ...node, ...exportCornerRadii(node) }
+  if (cornersEqual(resolveCornerRadii(node))) {
+    delete next.radius_tl
+    delete next.radius_tr
+    delete next.radius_br
+    delete next.radius_bl
+  }
+  return next
+}
 
 export function fontPx(name: string | undefined, fallback = 28): number {
   if (!name) return fallback
@@ -216,6 +282,7 @@ function exportShape(shape: HmiShape, docLibrary?: Record<string, string>): Reco
       shadow: (shape.shadow?.width ?? 0) > 0 ? shape.shadow : undefined,
       key: shape.key,
       params: exportParams(shape.params),
+      z: shape.z,
     }
   }
   if (shape.type === 'button') {
@@ -244,6 +311,7 @@ function exportShape(shape: HmiShape, docLibrary?: Record<string, string>): Reco
       page: shape.action === 'page' ? shape.page : undefined,
       key: shape.action === 'function' ? shape.key : undefined,
       params: shape.action === 'function' ? exportParams(shape.params) : undefined,
+      z: shape.z,
     }
   }
   if (shape.type === 'image') {
@@ -253,6 +321,7 @@ function exportShape(shape: HmiShape, docLibrary?: Record<string, string>): Reco
     else next.opa = Math.max(0, Math.min(100, Math.round(opa)))
     return next
   }
+  if (shape.type === 'rect') return applyExportedRadii({ ...shape })
   if (shape.type !== 'icon' || shape.mode !== 'static') return { ...shape }
   const svg = resolveIcon(shape.icon, docLibrary)
   return {
@@ -263,6 +332,7 @@ function exportShape(shape: HmiShape, docLibrary?: Record<string, string>): Reco
     h: shape.h,
     svg,
     color: shape.color || '#FFFFFF',
+    z: shape.z,
   }
 }
 
@@ -329,7 +399,7 @@ function exportPage(page: HmiPage, library?: Record<string, string>) {
     bgOpa: page.bgOpa,
     shapes: page.shapes.map((shape) => omitEmpty(exportShape(shape, library))),
     cards: page.cards.map((card) => omitEmpty({
-      ...card,
+      ...applyExportedRadii(card),
       items: card.items.map((item) => omitEmpty(exportItem(item, card))),
     })),
   })

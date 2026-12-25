@@ -8,6 +8,7 @@ import { resolveIcon } from '../icons/lvglSvg'
 import type { HmiButton, HmiCard, HmiItem, HmiPage, HmiReplaceRule, HmiShape, Selection } from '../types'
 import { getApiBase } from '../config'
 import ColorField from './ColorField.vue'
+import CornerRadiusFields from './CornerRadiusFields.vue'
 import NumberField from './NumberField.vue'
 
 const props = defineProps<{
@@ -552,7 +553,7 @@ function colorTable(parsed: unknown): Record<string, string> | null {  const sou
         <label>高<NumberField :value="shape.h" @input="emit('patchShape', { h: num(($event.target as HTMLInputElement).value) })" /></label>
       </div>
       <ColorField v-if="shape.type !== 'image'" label="底色" :model-value="shape.bg ?? ''" @update="emit('patchShape', { bg: $event })" />
-      <label v-if="shape.type === 'rect'" class="block">圆角<NumberField :value="shape.radius ?? 0" @input="emit('patchShape', { radius: num(($event.target as HTMLInputElement).value) })" /></label>
+      <CornerRadiusFields v-if="shape.type === 'rect'" :node="shape" @patch="emit('patchShape', $event)" />
       <template v-if="shape.type !== 'image'">
         <label class="block">边框宽<NumberField :value="shape.border_w ?? 0" @input="emit('patchShape', { border_w: num(($event.target as HTMLInputElement).value) })" /></label>
         <ColorField label="边框色" :model-value="shape.border_color ?? ''" @update="emit('patchShape', { border_color: $event })" />
@@ -597,7 +598,7 @@ function colorTable(parsed: unknown): Record<string, string> | null {  const sou
     <label class="block">列宽，逗号分隔，0 表示平分<input class="field" :value="(card.col_w ?? []).join(',')" @input="emit('patchCard', { col_w: list(($event.target as HTMLInputElement).value) })" /></label>
     <label class="block">行高，逗号分隔，0 表示平分<input class="field" :value="(card.row_h ?? []).join(',')" @input="emit('patchCard', { row_h: list(($event.target as HTMLInputElement).value) })" /></label>
     <ColorField label="底色，留空透明" :model-value="card.bg ?? ''" @update="emit('patchCard', { bg: $event })" />
-    <label class="block">圆角<NumberField :value="card.radius ?? 0" @input="emit('patchCard', { radius: num(($event.target as HTMLInputElement).value) })" /></label>
+    <CornerRadiusFields :node="card" @patch="emit('patchCard', $event)" />
     <label class="block">边框宽<NumberField :value="card.border_w ?? 0" @input="emit('patchCard', { border_w: num(($event.target as HTMLInputElement).value) })" /></label>
     <ColorField label="边框色" :model-value="card.border_color ?? ''" @update="emit('patchCard', { border_color: $event })" />
     <label class="block">阴影宽<NumberField :value="card.shadow?.width ?? 0" @input="emit('patchCard', { shadow: { ...card.shadow, width: num(($event.target as HTMLInputElement).value) } })" /></label>

@@ -7,6 +7,8 @@ import { createDefaultDocument } from './defaultDocument'
 import { bindingCount, deviceJson, withCareColor } from './resolve'
 import { getApiBase } from './config'
 import { currentPage, LIMITS, type HmiDocument, type HmiShape } from './types'
+import { canMoveLayer, type LayerOp } from './layer'
+import { cardKey, shapeKey } from './geometry'
 
 const canvasPalette: { kind: 'shape' | 'card'; type: string; label: string; icon: string }[] = [
   { kind: 'shape', type: 'rect', label: '矩形', icon: 'rectangle' },
@@ -41,6 +43,11 @@ import SampleSourceDialog from './components/SampleSourceDialog.vue'
 import PreviewDialog from './components/PreviewDialog.vue'
 import DialogClose from './components/DialogClose.vue'
 import { tabler } from './icons/tabler'
+
+const ToBackIcon = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="7" rx="1.5"/><line x1="8" y1="11" x2="8" y2="14.5"/><polyline points="5 12.5 8 15 11 12.5"/><line x1="2" y1="15" x2="14" y2="15"/></svg>`
+const DownIcon = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="8" rx="1.5"/><polyline points="5 12.5 8 15 11 12.5"/></svg>`
+const UpIcon = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="10" height="8" rx="1.5"/><polyline points="5 3.5 8 1 11 3.5"/></svg>`
+const ToFrontIcon = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="10" height="7" rx="1.5"/><line x1="8" y1="5" x2="8" y2="1.5"/><polyline points="5 3.5 8 1 11 3.5"/><line x1="2" y1="1" x2="14" y2="1"/></svg>`
 
 const store = useHmiStore()
 store.migrate()
@@ -94,6 +101,26 @@ const jsonText = computed(() => JSON.stringify(deviceJson(doc.value), null, 2))
 const canAlign = computed(() => selectedKeys.value.length >= 2)
 const canCopy = computed(() => store.canCopy)
 const canPaste = computed(() => store.canPaste)
+const layerKey = computed(() => {
+  const sel = selection.value
+  if (sel?.kind === 'item') return cardKey(sel.card)
+  if (sel?.kind === 'shape') return shapeKey(sel.index)
+  if (sel?.kind === 'card') return cardKey(sel.index)
+  const last = selectedKeys.value[selectedKeys.value.length - 1]
+  return last ?? ''
+})
+const canLayerUp = computed(() => !!layerKey.value && canMoveLayer(page.value, layerKey.value, 'up'))
+const canLayerDown = computed(() => !!layerKey.value && canMoveLayer(page.value, layerKey.value, 'down'))
+const canLayerFront = computed(() => !!layerKey.value && canMoveLayer(page.value, layerKey.value, 'front'))
+const canLayerBack = computed(() => !!layerKey.value && canMoveLayer(page.value, layerKey.value, 'back'))
+const contextLayerKey = computed(() => contextMenu.value?.key ?? '')
+function canContextLayer(op: LayerOp) {
+  return !!contextLayerKey.value && canMoveLayer(page.value, contextLayerKey.value, op)
+}
+function applyLayer(op: LayerOp, key = layerKey.value) {
+  if (!key) return
+  store.layer(key, op)
+}
 const lockedMenu = computed(() => {
   const key = contextMenu.value?.key
   if (!key) return false
@@ -552,6 +579,11 @@ function removePage() {
       <button class="icon-btn" title="等高" :disabled="!canAlign" @click="store.align('equalH')" v-html="tabler('layout-rows')" />
       <button class="icon-btn" title="水平等距" :disabled="!canAlign" @click="store.distribute('x')" v-html="tabler('layout-distribute-horizontal')" />
       <button class="icon-btn" title="垂直等距" :disabled="!canAlign" @click="store.distribute('y')" v-html="tabler('layout-distribute-vertical')" />
+      <span class="mx-1 h-4 w-px bg-slate-700" />
+      <button class="icon-btn" title="底层" :disabled="!canLayerBack" @click="applyLayer('back')" v-html="ToBackIcon" />
+      <button class="icon-btn" title="下移一层" :disabled="!canLayerDown" @click="applyLayer('down')" v-html="DownIcon" />
+      <button class="icon-btn" title="上移一层" :disabled="!canLayerUp" @click="applyLayer('up')" v-html="UpIcon" />
+      <button class="icon-btn" title="顶层" :disabled="!canLayerFront" @click="applyLayer('front')" v-html="ToFrontIcon" />
       <span class="text-xs text-emerald-400">{{ msg }}</span>
     </header>
     <div class="flex min-h-0 flex-1">
@@ -609,13 +641,11 @@ function removePage() {
         <HmiCanvas :show-grid="showGrid" :show-position="showPosition" @notice="note" @contextmenu="(event, key) => { contextMenu = { x: event.clientX, y: event.clientY, key } }" />
       </main>
       <aside class="editor-scrollbar w-72 overflow-auto border-l border-slate-700">
-        <div v-if="selection?.kind === 'shape'" class="flex gap-2 p-2">
-          <button class="btn" @click="store.swapShape(selection.index, -1)">下移一层</button>
-          <button class="btn" @click="store.swapShape(selection.index, 1)">上移一层</button>
-        </div>
-        <div v-else-if="selection?.kind === 'card'" class="flex gap-2 p-2">
-          <button class="btn" @click="store.swapCard(selection.index, -1)">下移一层</button>
-          <button class="btn" @click="store.swapCard(selection.index, 1)">上移一层</button>
+        <div v-if="selection?.kind === 'shape' || selection?.kind === 'card' || selection?.kind === 'item'" class="grid grid-cols-2 gap-2 p-2">
+          <button class="btn" :disabled="!canLayerUp" @click="applyLayer('up')">上移一层</button>
+          <button class="btn" :disabled="!canLayerDown" @click="applyLayer('down')">下移一层</button>
+          <button class="btn" :disabled="!canLayerFront" @click="applyLayer('front')">顶层</button>
+          <button class="btn" :disabled="!canLayerBack" @click="applyLayer('back')">底层</button>
         </div>
         <PropertyPanel
           :selection="selection"
@@ -658,8 +688,10 @@ function removePage() {
       <button class="menu" :disabled="!canAlign" @click="store.distribute('x'); contextMenu = null">水平等距</button>
       <button class="menu" :disabled="!canAlign" @click="store.distribute('y'); contextMenu = null">垂直等距</button>
       <div class="my-1 border-t border-white/10" />
-      <button class="menu" @click="store.bring(contextMenu.key, 1); contextMenu = null">上移一层</button>
-      <button class="menu" @click="store.bring(contextMenu.key, -1); contextMenu = null">下移一层</button>
+      <button class="menu" :disabled="!canContextLayer('up')" @click="applyLayer('up', contextMenu.key); contextMenu = null">上移一层</button>
+      <button class="menu" :disabled="!canContextLayer('down')" @click="applyLayer('down', contextMenu.key); contextMenu = null">下移一层</button>
+      <button class="menu" :disabled="!canContextLayer('front')" @click="applyLayer('front', contextMenu.key); contextMenu = null">顶层</button>
+      <button class="menu" :disabled="!canContextLayer('back')" @click="applyLayer('back', contextMenu.key); contextMenu = null">底层</button>
       <button class="menu text-rose-300" @click="store.removeSelected(); contextMenu = null">删除</button>
     </div>
     <div v-if="contextMenu" class="fixed inset-0 z-40" @pointerdown="contextMenu = null" />
@@ -882,6 +914,8 @@ function removePage() {
 <style scoped>
 .btn { border-radius: 4px; background: rgb(30 41 59); padding: 4px 8px; font-size: 12px; }
 .btn:hover { background: rgb(51 65 85); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:disabled:hover { background: rgb(30 41 59); }
 .field { margin-top: 4px; width: 100%; border-radius: 6px; border: 1px solid rgb(255 255 255 / 0.15); background: rgb(255 255 255 / 0.08); padding: 6px 10px; font-size: 12px; color: rgb(241 245 249); outline: none; }
 .palette-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 44px; border-radius: 6px; border: 1px solid rgb(255 255 255 / 0.1); background: rgb(255 255 255 / 0.05); padding: 4px 2px; font-size: 11px; color: rgb(203 213 225); }
 .palette-item:hover { background: rgb(51 65 85); color: white; }

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { createBlankDocument, createDefaultDocument } from '../defaultDocument'
 import { bindingCount } from '../resolve'
 import { cardKey, clampTranslation, screenBoxes, shapeKey } from '../geometry'
+import { ensurePageLayers, moveLayer, nextLayerZ, type LayerOp } from '../layer'
 import { currentPage, LIMITS, type HmiCard, type HmiDocument, type HmiItem, type HmiPage, type HmiShape, type Selection } from '../types'
 
 /** 横向列宽按 12 份等分，例如 1 列是 12，2 列是 6、6。 */
@@ -142,6 +143,7 @@ export const useHmiStore = defineStore('hmi', {
       const { w } = this.doc.screen
       const px = Math.round(x)
       const py = Math.round(y)
+      const z = nextLayerZ(this.page)
       if (type === 'line') {
         this.page.shapes.push({ type, x1: px, y1: py, x2: Math.min(w, px + 360), y2: py, width: 1, color: '#7EC8E3' })
       } else if (type === 'image') {
@@ -165,6 +167,8 @@ export const useHmiStore = defineStore('hmi', {
       } else {
         this.page.shapes.push({ type, x: px, y: py, w: 200, h: 80, bg: type === 'circle' ? '#EBF7FC' : '#0E3A5F', radius: 0 })
       }
+      const added = this.page.shapes[this.page.shapes.length - 1]
+      if (added) added.z = z
       this.selection = { kind: 'shape', index: this.page.shapes.length - 1 }
       this.selectedKeys = [shapeKey(this.page.shapes.length - 1)]
       return null
@@ -176,6 +180,7 @@ export const useHmiStore = defineStore('hmi', {
         cols: LIMITS.cols, rows: 1, gap: 0,
         items: [],
       }
+      card.z = nextLayerZ(this.page)
       this.page.cards.push(card)
       this.selection = { kind: 'card', index: this.page.cards.length - 1 }
       this.selectedKeys = [cardKey(this.page.cards.length - 1)]
@@ -321,11 +326,14 @@ export const useHmiStore = defineStore('hmi', {
       for (const shape of clip.shapes) {
         const next = offsetShape(clone({ ...shape, locked: false }))
         if (next.type === 'line' && this.page.shapes.filter((item) => item.type === 'line').length >= LIMITS.lines) continue
+        next.z = nextLayerZ(this.page)
         this.page.shapes.push(next)
         keys.push(shapeKey(this.page.shapes.length - 1))
       }
       for (const card of clip.cards) {
-        this.page.cards.push(offsetCard(clone({ ...card, locked: false })))
+        const next = offsetCard(clone({ ...card, locked: false }))
+        next.z = nextLayerZ(this.page)
+        this.page.cards.push(next)
         keys.push(cardKey(this.page.cards.length - 1))
       }
       if (keys.length) this.selectKeys(keys)
@@ -466,15 +474,12 @@ export const useHmiStore = defineStore('hmi', {
       }
     },
     bring(key: string, dir: -1 | 1) {
+      this.layer(key, dir > 0 ? 'up' : 'down')
+    },
+    layer(key: string, op: LayerOp) {
       const sel = selectionFromKey(key)
       if (!sel || sel.kind === 'item') return
-      if (sel.kind === 'shape') {
-        this.swapShape(sel.index, dir)
-        const next = sel.index + dir
-        if (next >= 0 && next < this.page.shapes.length) this.select({ kind: 'shape', index: next })
-      } else {
-        this.swapCard(sel.index, dir)
-      }
+      moveLayer(this.page, key, op)
     },
     patchShape(index: number, patch: Partial<HmiShape>) {
       const shape = this.page.shapes[index]
@@ -512,13 +517,6 @@ export const useHmiStore = defineStore('hmi', {
       card.x = Math.round(card.x + dx)
       card.y = Math.round(card.y + dy)
     },
-    swapShape(index: number, dir: -1 | 1) {
-      swap(this.page.shapes, index, dir)
-    },
-    swapCard(index: number, dir: -1 | 1) {
-      swap(this.page.cards, index, dir)
-      if (this.selection?.kind === 'card' && this.selection.index === index) this.selection = { kind: 'card', index: index + dir }
-    },
   },
 })
 
@@ -547,15 +545,6 @@ function offsetCard(card: HmiCard): HmiCard {
 
 function clockCount(doc: HmiDocument) {
   return currentPage(doc).cards.reduce((sum, card) => sum + card.items.filter((item) => item.prop === 'CLOCK').length, 0)
-}
-
-function swap<T>(list: T[], index: number, dir: -1 | 1) {
-  const next = index + dir
-  const a = list[index]
-  const b = list[next]
-  if (a == null || b == null) return
-  list[index] = b
-  list[next] = a
 }
 
 function selectionFromKey(key: string): Selection | null {
@@ -611,12 +600,18 @@ function normalizeShapeParams(shape: HmiShape): HmiShape {
 
 export function normalizeDocument(raw: Partial<HmiDocument> & { shapes?: HmiShape[]; cards?: HmiCard[] } | null | undefined): HmiDocument {
   const base = createDefaultDocument()
-  if (!raw) return base
+  if (!raw) {
+    for (const page of Object.values(base.pages)) ensurePageLayers(page)
+    return base
+  }
   const pages: Record<string, HmiPage> = {}
   if (raw.pages && typeof raw.pages === 'object') {
     for (const [name, page] of Object.entries(raw.pages)) {
       const next = asPage(page)
-      if (next) pages[name] = next
+      if (next) {
+        ensurePageLayers(next)
+        pages[name] = next
+      }
     }
   }
   if (!pages.index && Array.isArray(raw.shapes) && Array.isArray(raw.cards)) {
@@ -624,8 +619,12 @@ export function normalizeDocument(raw: Partial<HmiDocument> & { shapes?: HmiShap
       shapes: raw.shapes.map(normalizeShapeParams),
       cards: raw.cards.map((card) => ({ ...card, items: card.items ?? [] })),
     }
+    ensurePageLayers(pages.index)
   }
-  if (!pages.index) return base
+  if (!pages.index) {
+    for (const page of Object.values(base.pages)) ensurePageLayers(page)
+    return base
+  }
   const active = raw.active && pages[raw.active] ? raw.active : 'index'
   return {
     version: 3,

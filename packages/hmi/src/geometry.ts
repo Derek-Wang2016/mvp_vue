@@ -50,7 +50,13 @@ export function screenBoxes(doc: HmiDocument): ScreenBox[] {
   const page = currentPage(doc)
   const shapes = page.shapes.map((shape, index) => shapeBox(shape, index)).filter((box): box is ScreenBox => box != null)
   const cards = page.cards.map((card, index) => cardBox(card, index))
-  return [...shapes, ...cards]
+  return [...shapes, ...cards].sort((a, b) => boxZ(page, a) - boxZ(page, b))
+}
+
+function boxZ(page: { shapes: HmiShape[]; cards: HmiCard[] }, box: ScreenBox): number {
+  const node = box.kind === 'shape' ? page.shapes[box.index] : page.cards[box.index]
+  if (typeof node?.z === 'number' && Number.isFinite(node.z)) return node.z
+  return box.kind === 'shape' ? box.index : page.shapes.length + box.index
 }
 
 function shapeBox(shape: HmiShape, index: number): ScreenBox | null {

@@ -7,7 +7,21 @@ export interface Shadow {
   ofs_y?: number
 }
 
-export interface HmiRect {
+/** 四角圆角。未单独配置时回退到 radius。 */
+export interface CornerRadiusFields {
+  /** 统一圆角，像素。四角未单独设置时作为回退值。 */
+  radius?: number
+  /** 左上圆角，像素。缺省回退到 radius。 */
+  radius_tl?: number
+  /** 右上圆角，像素。缺省回退到 radius。 */
+  radius_tr?: number
+  /** 右下圆角，像素。缺省回退到 radius。 */
+  radius_br?: number
+  /** 左下圆角，像素。缺省回退到 radius。 */
+  radius_bl?: number
+}
+
+export interface HmiRect extends CornerRadiusFields {
   type: 'rect' | 'circle'
   x: number
   y: number
@@ -16,11 +30,12 @@ export interface HmiRect {
   /** 绕中心旋转的角度，单位度；仅矩形和圆形使用 */
   rotate?: number
   bg?: string
-  radius?: number
   border_w?: number
   border_color?: string
   shadow?: Shadow
   locked?: boolean
+  /** 叠放顺序。数字越大越靠上。缺省时按「先形状、后卡片」补齐。 */
+  z?: number
 }
 
 export interface HmiLine {
@@ -32,6 +47,8 @@ export interface HmiLine {
   width?: number
   color?: string
   locked?: boolean
+  /** 叠放顺序。数字越大越靠上。缺省时按「先形状、后卡片」补齐。 */
+  z?: number
 }
 
 export interface HmiImage {
@@ -47,6 +64,8 @@ export interface HmiImage {
   /** 不透明度，0–100。缺省 100。 */
   opa?: number
   locked?: boolean
+  /** 叠放顺序。数字越大越靠上。缺省时按「先形状、后卡片」补齐。 */
+  z?: number
 }
 
 /** 绝对定位的图标。field 用字段文本查字典；static 直接指定图标和颜色。 */
@@ -62,6 +81,8 @@ export interface HmiIconShape {
   icon?: string
   color?: string
   locked?: boolean
+  /** 叠放顺序。数字越大越靠上。缺省时按「先形状、后卡片」补齐。 */
+  z?: number
 }
 
 /** 占位按钮。设备按 action 接线：page 切页，function 用 key 绑定功能。 */
@@ -103,6 +124,8 @@ export interface HmiButton {
   /** action 为 function 时的参数 JSON 文本。设备 JSON 里写成 params 对象。 */
   params?: string
   locked?: boolean
+  /** 叠放顺序。数字越大越靠上。缺省时按「先形状、后卡片」补齐。 */
+  z?: number
 }
 
 /** 功能块占位。设备按 key 和 params 自己完成这块区域里的功能。 */
@@ -124,6 +147,8 @@ export interface HmiBlock {
   /** 参数 JSON 文本。设备 JSON 里写成对象。 */
   params?: string
   locked?: boolean
+  /** 叠放顺序。数字越大越靠上。缺省时按「先形状、后卡片」补齐。 */
+  z?: number
 }
 
 export type HmiShape = HmiRect | HmiLine | HmiImage | HmiIconShape | HmiButton | HmiBlock
@@ -195,13 +220,12 @@ export interface HmiReplaceRule {
   to: string
 }
 
-export interface HmiCard {
+export interface HmiCard extends CornerRadiusFields {
   x: number
   y: number
   w: number
   h: number
   bg?: string
-  radius?: number
   border_w?: number
   border_color?: string
   shadow?: Shadow
@@ -212,6 +236,8 @@ export interface HmiCard {
   row_h?: number[]
   items: HmiItem[]
   locked?: boolean
+  /** 叠放顺序。数字越大越靠上。缺省时按「先形状、后卡片」补齐。 */
+  z?: number
 }
 
 /** 一屏画面。屏幕尺寸在文档根上，各页可有自己的背景。 */
