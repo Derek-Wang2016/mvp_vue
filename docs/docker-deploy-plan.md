@@ -937,7 +937,7 @@ chown -R 1000:1000 data backups   # 如使用非 root 部署用户且目录属�
 ## 停止旧部署（切换窗口）
 
 先停 API，再停或摘除 Nginx，确认端口释放后启动 Docker。完整步骤见
-`doc/docker-deploy-design.md` §7.2。禁止新旧部署同时运行。
+`docs/docker-deploy-design.md` §7.2。禁止新旧部署同时运行。
 
 ## 常见问题
 
@@ -1096,7 +1096,7 @@ git commit -m "fix(deploy): 端到端验证修正"
 ```markdown
 **Docker 部署**：构建机执行 `TAG=<版本> ./deploy/docker/build.sh` 与
 `./deploy/docker/package.sh`；目标机按 [deploy/docker/README.md](deploy/docker/README.md)
-执行。设计说明见 [doc/docker-deploy-design.md](doc/docker-deploy-design.md)。
+执行。设计说明见 [docs/docker-deploy-design.md](docs/docker-deploy-design.md)。
 ```
 
 - [ ] **Step 2: 最终检查**

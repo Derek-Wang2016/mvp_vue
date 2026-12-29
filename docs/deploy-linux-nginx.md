@@ -65,7 +65,7 @@ pnpm -F @mvp-vue/server exec prisma generate
 ### 0.4 配置并启动 API（systemd）
 
 ```bash
-sudo cp doc/systemd/mvp-server.service.example /etc/systemd/system/mvp-server.service
+sudo cp docs/systemd/mvp-server.service.example /etc/systemd/system/mvp-server.service
 # 编辑 User、WorkingDirectory 为 <LINUX_USER> 与 <DEPLOY_PATH>/packages/server
 sudo systemctl daemon-reload
 sudo systemctl enable --now mvp-server
@@ -76,7 +76,7 @@ curl -s http://<SERVER_IP>:3002/api/publish/pages | head -c 200
 ### 0.5 配置 Nginx（仅静态）
 
 ```bash
-sudo cp doc/nginx/mvp-intranet.conf.example /etc/nginx/sites-available/mvp-vue
+sudo cp docs/nginx/mvp-intranet.conf.example /etc/nginx/sites-available/mvp-vue
 # 编辑 root 为 <DEPLOY_PATH>/packages/editor|renderer/dist
 sudo ln -sf /etc/nginx/sites-available/mvp-vue /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
@@ -175,10 +175,10 @@ VITE_PAGE_POLICY=strict
 
 **勿**将 `VITE_API_BASE` 设为 `http://127.0.0.1:3002`，除非 **只有服务器本机上的浏览器** 会访问编辑器；内网其它电脑访问时，`127.0.0.1` 指向用户自己的电脑，会导致「加载失败」。
 
-**Nginx**：仅两个 `server`（无 API 反代）。完整示例见 [doc/nginx/mvp-intranet.conf.example](nginx/mvp-intranet.conf.example)。
+**Nginx**：仅两个 `server`（无 API 反代）。完整示例见 [docs/nginx/mvp-intranet.conf.example](nginx/mvp-intranet.conf.example)。
 
 ```bash
-sudo cp doc/nginx/mvp-intranet.conf.example /etc/nginx/sites-available/mvp-vue
+sudo cp docs/nginx/mvp-intranet.conf.example /etc/nginx/sites-available/mvp-vue
 # 修改 root 路径后：
 sudo ln -sf /etc/nginx/sites-available/mvp-vue /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
@@ -678,7 +678,7 @@ location /api/ {
 
 ### 7.6 内网 IP
 
-无域名时按 [§1.1 内网 IP 部署（推荐）](#11-内网-ip-部署推荐)：`8080/8081` 为 Nginx 静态，API 直连 `:3002`。Nginx 示例见 [doc/nginx/mvp-intranet.conf.example](nginx/mvp-intranet.conf.example)。
+无域名时按 [§1.1 内网 IP 部署（推荐）](#11-内网-ip-部署推荐)：`8080/8081` 为 Nginx 静态，API 直连 `:3002`。Nginx 示例见 [docs/nginx/mvp-intranet.conf.example](nginx/mvp-intranet.conf.example)。
 
 ---
 
@@ -776,8 +776,8 @@ A：需在对应包的 `vite.config.ts` 设置 `base: '/editor/'`，并重新构
 | [.env.example](../.env.example)                           | 开发环境变量说明 |
 | [packages/editor/.env.production.example](../packages/editor/.env.production.example) | 编辑器生产 env 模板 |
 | [packages/renderer/.env.production.example](../packages/renderer/.env.production.example) | 渲染器生产 env 模板 |
-| [doc/nginx/mvp-intranet.conf.example](nginx/mvp-intranet.conf.example) | 内网 Nginx 配置模板 |
-| [doc/systemd/mvp-server.service.example](systemd/mvp-server.service.example) | API systemd 模板 |
+| [docs/nginx/mvp-intranet.conf.example](nginx/mvp-intranet.conf.example) | 内网 Nginx 配置模板 |
+| [docs/systemd/mvp-server.service.example](systemd/mvp-server.service.example) | API systemd 模板 |
 | [packages/server/README.md](../packages/server/README.md) | 后端命令与迁移  |
 | [README.md](../README.md)                                 | 本地开发快速开始 |
 

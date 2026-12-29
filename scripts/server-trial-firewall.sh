@@ -13,7 +13,7 @@ if ! command -v firewall-cmd >/dev/null 2>&1; then
   exit 0
 fi
 
-# 内网标准部署：8080/8081 静态 + 3002 API 直连（与 doc/deploy-linux-nginx.md §0 一致）
+# 内网标准部署：8080/8081 静态 + 3002 API 直连（与 docs/deploy-linux-nginx.md §0 一致）
 for port in 3002 8080 8081; do
   firewall-cmd --permanent --add-port="${port}/tcp"
 done

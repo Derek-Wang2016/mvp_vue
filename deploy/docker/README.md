@@ -1,7 +1,7 @@
 # mvp_vue Docker 部署（离线）
 
 完整操作手册（新机器部署、从旧部署迁移、升级、回滚、备份）见
-[doc/docker-deploy-guide.md](../../doc/docker-deploy-guide.md)。
+[docs/docker-deploy-guide.md](../../docs/docker-deploy-guide.md)。
 
 默认访问：Editor `http://<IP>:5000`，Renderer `http://<IP>:5001/?id=<发布页ID>`，
 HMI `http://<IP>:5002`。
@@ -57,7 +57,7 @@ chown -R 1000:1000 data backups   # 如使用非 root 部署用户且目录属�
 ## 停止旧部署（切换窗口）
 
 先停 API，再停或摘除 Nginx，确认端口释放后启动 Docker。完整步骤见
-`doc/docker-deploy-design.md` §7.2。禁止新旧部署同时运行。
+`docs/docker-deploy-design.md` §7.2。禁止新旧部署同时运行。
 
 ## 常见问题
 

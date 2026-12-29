@@ -1,7 +1,7 @@
 # 内网部署示例：Nginx 仅托管 Editor/Renderer 静态站，API 由 Node 直连 :3002
 # 复制到 /etc/nginx/sites-available/mvp-vue 后修改 root 路径与 server_name
 #
-#   sudo cp doc/nginx/mvp-intranet.conf.example /etc/nginx/sites-available/mvp-vue
+#   sudo cp docs/nginx/mvp-intranet.conf.example /etc/nginx/sites-available/mvp-vue
 #   sudo ln -sf /etc/nginx/sites-available/mvp-vue /etc/nginx/sites-enabled/
 #   sudo nginx -t && sudo systemctl reload nginx
 

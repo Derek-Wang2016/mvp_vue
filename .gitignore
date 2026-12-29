@@ -62,6 +62,9 @@ packages/server/prisma/*.db-journal
 .cache/
 .turbo/
 
+# 本地会话交接（默认不入库）
+docs/handoff/
+
 # Docker 部署本地数据与发布产物
 deploy/docker/.env
 deploy/docker/data/

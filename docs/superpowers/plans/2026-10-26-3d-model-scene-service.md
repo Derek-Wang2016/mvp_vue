@@ -1,5 +1,7 @@
 # 3D 模型与场景服务实现计划
 
+> 状态（2026-12-29）：这是 2026-10-26 的实现计划，文首仍写「待实现」。仓库里已有 `packages/server/src/threeD` 与相关测试。是否已全部完成未在本次逐项验收；以代码为准，不要把本文未勾选项直接当成未做。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 在 `mvp_vue` 服务端增加分类、系统模型模板、导入模型、GLB 文件与 3D 场景的 SQLite 表与 REST API，并用 seed 导入 3ddemo 现有模型与场景。

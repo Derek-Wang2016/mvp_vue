@@ -1,5 +1,7 @@
 # 开发交接：2026-11-15 提交汇总与明日上手清单
 
+> 状态（2026-12-29）：这是截至 `fb6598a` 的历史交接，不是当前会话交接。当前 HEAD 已更新。最新本地交接见 `docs/handoff/CURRENT.md`（若存在）。文中 `~/prj/mvp_vue` 以及「或在你惯用的 mvp 仓库启动」后端的说法已过时；后端现为本仓 `pnpm dev:server`。
+
 > 范围：`20f3f89..fb6598a` 共 5 个提交（另含 `20f3f89` 的形状旋转，见 §4.1、§5.1⑤）
 > 用途：更换开发机器后的完整上手依据，涵盖 npm 依赖、数据库、设备 JSON、LVGL 端配套
 > 详细专题文档见文末「相关文档」
@@ -632,8 +634,8 @@ lv_obj_set_style_transform_pivot_y(rect, shape->h / 2, 0);
 | `packages/hmi/src/icons/tabler.ts` | `tabler()` 图标函数（从 App.vue 抽出） |
 | `packages/hmi/public/favicon.svg` | HMI 的 favicon |
 | `packages/schema/src/hmiSample.ts` | 默认样例数据单一来源 |
-| `doc/hmi-sample-sync.md` | 内置样例跨机器同步说明 |
-| `doc/hmi-replace-rules.md` | 字符替换完整设计文档 |
+| `docs/hmi-sample-sync.md` | 内置样例跨机器同步说明 |
+| `docs/hmi-replace-rules.md` | 字符替换完整设计文档 |
 | `AGENTS.md` | 与 CLAUDE.md 同内容（Cursor 规则文件） |
 
 ### 9.2 修改文件

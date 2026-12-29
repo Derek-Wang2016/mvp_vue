@@ -1,5 +1,5 @@
 # API 守护进程示例
-#   sudo cp doc/systemd/mvp-server.service.example /etc/systemd/system/mvp-server.service
+#   sudo cp docs/systemd/mvp-server.service.example /etc/systemd/system/mvp-server.service
 #   sudo systemctl daemon-reload && sudo systemctl enable --now mvp-server
 
 [Unit]

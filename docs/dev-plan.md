@@ -1,5 +1,7 @@
 # 开发计划 — mvp_vue（Vue 3 重构）
 
+> 状态（2026-12-29）：本文最后更新于 2026-05-22，部分内容已落后于代码。后端已在本仓 `packages/server`，并已有 `packages/hmi`（`:5002`）。启动命令、目录与阶段进度以根目录 `AGENTS.md`、`README.md` 和代码为准。
+
 > 最后更新: 2026-05-22  
 > 参考工程: [`../mvp`](../mvp)  
 > 技术选型: [tech-stack.md](./tech-stack.md)  
@@ -28,7 +30,7 @@ mvp_vue/
 ├── README.md
 ├── package.json
 ├── pnpm-workspace.yaml
-├── doc/
+├── docs/
 │   ├── dev-plan.md          ← 本文件
 │   ├── tech-stack.md
 │   └── parity-checklist.md
@@ -62,7 +64,7 @@ mvp_vue/
 
 ### 任务
 
-- [x] 创建 `mvp_vue` 工作目录与 `doc/` 文档
+- [x] 创建 `mvp_vue` 工作目录与 `docs/` 文档
 - [x] 编写 `tech-stack.md`、`parity-checklist.md`、`CLAUDE.md`
 - [ ] 初始化 git 仓库（可选，由负责人执行）
 - [ ] `packages/schema`：复制 `../mvp/packages/schema/src/**`
