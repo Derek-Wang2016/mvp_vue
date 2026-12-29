@@ -103,7 +103,7 @@ export function createDefaultDocument(): HmiDocument {
         items: [
           {
             type: 'split', prop: 'SAFETAKECARE', split: ',',
-            font: '33', color: '#FFFFFF', item_h: 73, gap: 8,
+            font: '33', color: '#FFFFFF', align: 'center', item_h: 73, gap: 8,
             default_color: '#7C7C7C',
           },
         ],

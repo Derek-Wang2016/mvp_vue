@@ -115,6 +115,129 @@ export function textAlign(align: HmiItem['align']): 'left' | 'center' | 'right' 
   return 'center'
 }
 
+/** 格子对齐。缺省或非法值按 center 写出，保证设备 JSON 始终带 align。 */
+export function itemAlign(align: HmiItem['align']): NonNullable<HmiItem['align']> {
+  return align === 'start' || align === 'end' ? align : 'center'
+}
+
+function finiteOr(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function clampOpa(value: number | undefined, fallback = 100): number {
+  return Math.max(0, Math.min(100, Math.round(finiteOr(value, fallback))))
+}
+
+/** 未单独配置四角时，缺省圆角写成 0。已有分角时不改 radius，避免改写回退值。 */
+function fillMissingRadius<T extends CornerRadiusFields>(node: T): T {
+  if (typeof node.radius === 'number' && Number.isFinite(node.radius)) return node
+  if (node.radius_tl != null || node.radius_tr != null || node.radius_br != null || node.radius_bl != null) return node
+  return { ...node, radius: 0 }
+}
+
+/** 格子缺省字段。缺省值也写入，避免设备 JSON 漏字段。 */
+export function fillItemDefaults(item: HmiItem): HmiItem {
+  const next: HmiItem = {
+    ...item,
+    col: finiteOr(item.col, 0),
+    row: finiteOr(item.row, 0),
+    colspan: finiteOr(item.colspan, 1),
+    rowspan: finiteOr(item.rowspan, 1),
+    align: itemAlign(item.align),
+  }
+  if (item.type === 'label' || item.type === 'value' || item.type === 'split') {
+    next.radius = finiteOr(item.radius, 0)
+  }
+  if (item.type === 'label' || item.type === 'value') {
+    next.bold = item.bold === 1 ? 1 : 0
+  }
+  if (item.type === 'value') {
+    next.pad_x = finiteOr(item.pad_x, 0)
+    next.gap = finiteOr(item.gap, 0)
+  }
+  if (item.type === 'split') {
+    next.split = item.split || ','
+    next.flow = item.flow === 'row' ? 'row' : 'column'
+    next.text_dir = splitTextDir({ ...item, flow: next.flow })
+    next.item_h = finiteOr(item.item_h, 73)
+    next.gap = finiteOr(item.gap, 8)
+    next.pad = finiteOr(item.pad, 0)
+    next.default_color = item.default_color?.trim() || '#7C7C7C'
+    next.icon = item.icon === true
+    if (next.icon) next.icon_pos = splitIconPos(item)
+    if (next.flow === 'row' && next.text_dir === 'horizontal') {
+      next.min_w = finiteOr(item.min_w, 73)
+    }
+  }
+  return next
+}
+
+/** 卡片缺省字段。 */
+export function fillCardDefaults(card: HmiCard): HmiCard {
+  return fillMissingRadius({
+    ...card,
+    cols: finiteOr(card.cols, card.col_w?.length || 1),
+    rows: finiteOr(card.rows, card.row_h?.length || 1),
+    gap: finiteOr(card.gap, 0),
+    border_w: finiteOr(card.border_w, 0),
+    items: (card.items ?? []).map(fillItemDefaults),
+  })
+}
+
+/** 形状缺省字段。 */
+export function fillShapeDefaults(shape: HmiShape): HmiShape {
+  if (shape.type === 'rect' || shape.type === 'circle') {
+    return fillMissingRadius({
+      ...shape,
+      rotate: finiteOr(shape.rotate, 0),
+      border_w: finiteOr(shape.border_w, 0),
+    })
+  }
+  if (shape.type === 'line') {
+    return { ...shape, width: finiteOr(shape.width, 1) }
+  }
+  if (shape.type === 'image') {
+    return { ...shape, opa: clampOpa(shape.opa) }
+  }
+  if (shape.type === 'icon') {
+    const mode = shape.mode === 'static' ? 'static' : 'field'
+    return {
+      ...shape,
+      mode,
+      color: mode === 'static' ? (shape.color || '#FFFFFF') : shape.color,
+    }
+  }
+  if (shape.type === 'button') {
+    return {
+      ...shape,
+      font: shape.font || 'default',
+      color: shape.color || '#FFFFFF',
+      icon_pos: shape.icon_pos === 'right' || shape.icon_pos === 'top' || shape.icon_pos === 'bottom' ? shape.icon_pos : 'left',
+      radius: finiteOr(shape.radius, 0),
+      border_w: finiteOr(shape.border_w, 0),
+    }
+  }
+  if (shape.type === 'block') {
+    return {
+      ...shape,
+      font: shape.font || 'default',
+      radius: finiteOr(shape.radius, 0),
+      border_w: finiteOr(shape.border_w, 0),
+    }
+  }
+  return shape
+}
+
+/** 页面缺省字段。 */
+export function fillPageDefaults(page: HmiPage): HmiPage {
+  return {
+    ...page,
+    bgOpa: clampOpa(page.bgOpa),
+    shapes: page.shapes.map(fillShapeDefaults),
+    cards: page.cards.map(fillCardDefaults),
+  }
+}
+
 /** 拆分块文字方向。未写 `text_dir` 时，横向旧工程视为竖直，其余视为水平。 */
 export function splitTextDir(item: HmiItem): 'horizontal' | 'vertical' {
   if (item.text_dir === 'horizontal' || item.text_dir === 'vertical') return item.text_dir
@@ -266,109 +389,100 @@ function exportParams(text: string | undefined): unknown {
 }
 
 function exportShape(shape: HmiShape, docLibrary?: Record<string, string>): Record<string, unknown> {
-  if (shape.type === 'block') {
+  const filled = fillShapeDefaults(shape)
+  if (filled.type === 'block') {
     return {
       type: 'block',
-      x: shape.x,
-      y: shape.y,
-      w: shape.w,
-      h: shape.h,
-      bg: shape.bg,
-      color: shape.color,
-      font: shape.font,
-      radius: shape.radius,
-      border_w: shape.border_w,
-      border_color: shape.border_color,
-      shadow: (shape.shadow?.width ?? 0) > 0 ? shape.shadow : undefined,
-      key: shape.key,
-      params: exportParams(shape.params),
-      z: shape.z,
+      x: filled.x,
+      y: filled.y,
+      w: filled.w,
+      h: filled.h,
+      bg: filled.bg,
+      color: filled.color,
+      font: filled.font,
+      radius: filled.radius,
+      border_w: filled.border_w,
+      border_color: filled.border_color,
+      shadow: (filled.shadow?.width ?? 0) > 0 ? filled.shadow : undefined,
+      key: filled.key,
+      params: exportParams(filled.params),
+      z: filled.z,
     }
   }
-  if (shape.type === 'button') {
-    const svg = resolveIcon(shape.icon, docLibrary)
+  if (filled.type === 'button') {
+    const svg = resolveIcon(filled.icon, docLibrary)
     return {
       type: 'button',
-      x: shape.x,
-      y: shape.y,
-      w: shape.w,
-      h: shape.h,
-      text: shape.text ?? '',
+      x: filled.x,
+      y: filled.y,
+      w: filled.w,
+      h: filled.h,
+      text: filled.text ?? '',
       svg: svg || undefined,
-      symbol: lvglSymbolName(shape.symbol) || undefined,
-      color: shape.color,
-      font: shape.font,
+      symbol: lvglSymbolName(filled.symbol) || undefined,
+      color: filled.color,
+      font: filled.font,
       // 图标独立样式。未配置时不写，设备端回落到 font / color
-      icon_size: shape.icon_size != null && shape.icon_size > 0 ? shape.icon_size : undefined,
-      icon_color: shape.icon_color?.trim() ? shape.icon_color : undefined,
-      icon_pos: shape.icon_pos === 'right' || shape.icon_pos === 'top' || shape.icon_pos === 'bottom' ? shape.icon_pos : 'left',
-      bg: shape.bg,
-      radius: shape.radius,
-      border_w: shape.border_w,
-      border_color: shape.border_color,
-      shadow: (shape.shadow?.width ?? 0) > 0 ? shape.shadow : undefined,
-      action: shape.action,
-      page: shape.action === 'page' ? shape.page : undefined,
-      key: shape.action === 'function' ? shape.key : undefined,
-      params: shape.action === 'function' ? exportParams(shape.params) : undefined,
-      z: shape.z,
+      icon_size: filled.icon_size != null && filled.icon_size > 0 ? filled.icon_size : undefined,
+      icon_color: filled.icon_color?.trim() ? filled.icon_color : undefined,
+      icon_pos: filled.icon_pos,
+      bg: filled.bg,
+      radius: filled.radius,
+      border_w: filled.border_w,
+      border_color: filled.border_color,
+      shadow: (filled.shadow?.width ?? 0) > 0 ? filled.shadow : undefined,
+      action: filled.action,
+      page: filled.action === 'page' ? filled.page : undefined,
+      key: filled.action === 'function' ? filled.key : undefined,
+      params: filled.action === 'function' ? exportParams(filled.params) : undefined,
+      z: filled.z,
     }
   }
-  if (shape.type === 'image') {
-    const next: Record<string, unknown> = { ...shape }
-    const opa = Number(shape.opa)
-    if (!Number.isFinite(opa) || opa >= 100) delete next.opa
-    else next.opa = Math.max(0, Math.min(100, Math.round(opa)))
-    return next
-  }
-  if (shape.type === 'rect') return applyExportedRadii({ ...shape })
-  if (shape.type !== 'icon' || shape.mode !== 'static') return { ...shape }
-  const svg = resolveIcon(shape.icon, docLibrary)
+  if (filled.type === 'image') return { ...filled }
+  if (filled.type === 'rect' || filled.type === 'circle') return applyExportedRadii({ ...filled })
+  if (filled.type !== 'icon' || filled.mode !== 'static') return { ...filled }
+  const svg = resolveIcon(filled.icon, docLibrary)
   return {
     type: 'icon',
-    x: shape.x,
-    y: shape.y,
-    w: shape.w,
-    h: shape.h,
+    x: filled.x,
+    y: filled.y,
+    w: filled.w,
+    h: filled.h,
+    mode: 'static',
     svg,
-    color: shape.color || '#FFFFFF',
-    z: shape.z,
+    color: filled.color || '#FFFFFF',
+    z: filled.z,
   }
 }
 
 function exportItem(item: HmiItem, card: HmiCard): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...item }
+  const filled = fillItemDefaults(item)
+  const next: Record<string, unknown> = { ...filled }
   delete next.colors
   delete next.icons
-  if (item.type === 'qrcode') next.size = qrSide(card, item)
+  if (filled.type === 'qrcode') next.size = qrSide(card, filled)
   if (!String(next.mask ?? '').trim()) {
     delete next.mask
     delete next.mask_at
     delete next.mask_n
   }
   // 字符替换：丢掉 from 为空的规则；全空时整字段不写，保持设备 JSON 干净
-  const rules = (item.replace ?? [])
+  const rules = (filled.replace ?? [])
     .filter((rule) => String(rule?.from ?? '') !== '')
     .map((rule) => ({ from: rule.from, to: rule.to ?? '' }))
   if (rules.length > 0) next.replace = rules
   else delete next.replace
-  // 拆分块文字方向：缺省不写。横向且水平文字必须写出，否则设备会按旧规则当成竖排。
-  if (item.type === 'split') {
-    const dir = splitTextDir(item)
-    if (item.flow === 'row' && dir === 'horizontal') next.text_dir = 'horizontal'
-    else if (item.flow !== 'row' && dir === 'vertical') next.text_dir = 'vertical'
-    else delete next.text_dir
-    if (!(item.flow === 'row' && dir === 'horizontal')) delete next.min_w
-    if (item.icon === true) {
+  if (filled.type === 'split') {
+    if (!(filled.flow === 'row' && filled.text_dir === 'horizontal')) delete next.min_w
+    if (filled.icon === true) {
       next.icon = true
-      if (item.icon_pos === 'end') next.icon_pos = 'end'
-      else delete next.icon_pos
-      if (item.icon_size != null && item.icon_size > 0) next.icon_size = item.icon_size
+      next.icon_pos = splitIconPos(filled)
+      if (filled.icon_size != null && filled.icon_size > 0) next.icon_size = filled.icon_size
       else delete next.icon_size
-      if (item.icon_color?.trim()) next.icon_color = item.icon_color.trim()
+      if (filled.icon_color?.trim()) next.icon_color = filled.icon_color.trim()
       else delete next.icon_color
     } else {
-      delete next.icon
+      next.icon = false
       delete next.icon_pos
       delete next.icon_size
       delete next.icon_color
@@ -392,13 +506,14 @@ function omitEmpty<T extends Record<string, unknown>>(input: T): T {
 }
 
 function exportPage(page: HmiPage, library?: Record<string, string>) {
+  const filled = fillPageDefaults(page)
   return omitEmpty({
-    bg: page.bg,
-    bgImage: page.bgImage,
-    bgUrl: page.bgUrl,
-    bgOpa: page.bgOpa,
-    shapes: page.shapes.map((shape) => omitEmpty(exportShape(shape, library))),
-    cards: page.cards.map((card) => omitEmpty({
+    bg: filled.bg,
+    bgImage: filled.bgImage,
+    bgUrl: filled.bgUrl,
+    bgOpa: filled.bgOpa,
+    shapes: filled.shapes.map((shape) => omitEmpty(exportShape(shape, library))),
+    cards: filled.cards.map((card) => omitEmpty({
       ...applyExportedRadii(card),
       items: card.items.map((item) => omitEmpty(exportItem(item, card))),
     })),

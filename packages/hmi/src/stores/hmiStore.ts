@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { createBlankDocument, createDefaultDocument } from '../defaultDocument'
-import { bindingCount } from '../resolve'
+import { bindingCount, fillPageDefaults } from '../resolve'
 import { cardKey, clampTranslation, screenBoxes, shapeKey } from '../geometry'
 import { ensurePageLayers, moveLayer, nextLayerZ, type LayerOp } from '../layer'
 import { currentPage, LIMITS, type HmiCard, type HmiDocument, type HmiItem, type HmiPage, type HmiShape, type Selection } from '../types'
@@ -259,7 +259,7 @@ export const useHmiStore = defineStore('hmi', {
         : type === 'qrcode'
           ? { type, prop: options.prop || 'QRCODE', align: 'center' }
           : type === 'split'
-            ? { type, prop: options.prop || 'SAFETAKECARE', split: ',', font: '33', color: '#FFFFFF', item_h: 73, gap: 8, default_color: '#7C7C7C' }
+            ? { type, prop: options.prop || 'SAFETAKECARE', split: ',', font: '33', color: '#FFFFFF', align: 'center', item_h: 73, gap: 8, default_color: '#7C7C7C' }
             : { type, prop: options.prop || 'PATIENT_NAME', font: 'status', color: '#222222', align: 'center' }
       item.row = vertical ? insertAt : anchorRow
       item.col = vertical ? 0 : placedCol
@@ -567,14 +567,14 @@ function asPage(value: unknown): HmiPage | null {
   if (!value || typeof value !== 'object') return null
   const page = value as HmiPage
   if (!Array.isArray(page.shapes) || !Array.isArray(page.cards)) return null
-  return {
+  return fillPageDefaults({
     shapes: page.shapes.map(normalizeShapeParams),
-    cards: page.cards.map((card) => ({ ...card, items: card.items ?? [] })),
+    cards: page.cards,
     bg: page.bg,
     bgImage: page.bgImage,
     bgUrl: page.bgUrl,
     bgOpa: page.bgOpa,
-  }
+  })
 }
 
 /**
@@ -615,10 +615,10 @@ export function normalizeDocument(raw: Partial<HmiDocument> & { shapes?: HmiShap
     }
   }
   if (!pages.index && Array.isArray(raw.shapes) && Array.isArray(raw.cards)) {
-    pages.index = {
+    pages.index = fillPageDefaults({
       shapes: raw.shapes.map(normalizeShapeParams),
-      cards: raw.cards.map((card) => ({ ...card, items: card.items ?? [] })),
-    }
+      cards: raw.cards,
+    })
     ensurePageLayers(pages.index)
   }
   if (!pages.index) {

@@ -210,10 +210,19 @@ async function loadScreenPreviews(items: HmiListItem[]) {
   screenDocs.value = next
 }
 
+function publicationsForScreen(id: number) {
+  return publications.value.filter((item) => item.screenId === id)
+}
+
 async function openList() {
   open.value = true
   try {
-    screens.value = await listScreens()
+    const [screenList, publicationList] = await Promise.all([
+      listScreens(),
+      listPublications().catch(() => [] as HmiPublicationItem[]),
+    ])
+    screens.value = screenList
+    publications.value = publicationList
     await loadScreenPreviews(screens.value)
   } catch {
     msg.value = '无法读取列表'
@@ -707,6 +716,14 @@ function removePage() {
             <div class="flex min-w-0 flex-1 flex-col">
               <button type="button" class="truncate text-left text-base" @click="pick(item)">{{ item.name }}</button>
               <div class="mt-1 text-xs text-slate-500">{{ screenSize(screenDocs[item.id]) }}<span v-if="screenSize(screenDocs[item.id])"> · </span>{{ formatScreenTime(item.updatedAt) }}</div>
+              <div
+                v-for="pub in publicationsForScreen(item.id)"
+                :key="pub.id"
+                class="mt-1 truncate font-mono text-xs text-slate-500"
+                :title="publicationUrl(pub.id)"
+              >
+                {{ publicationUrl(pub.id) }}
+              </div>
               <div class="mt-auto flex flex-wrap justify-end gap-1 pt-3">
                 <button class="btn" @click="pick(item)">打开</button>
                 <button class="btn" @click="startRename(item)">改名</button>
